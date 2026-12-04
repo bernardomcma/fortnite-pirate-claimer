@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <title>Pirate Token Claim All</title>
@@ -11,7 +11,7 @@
     <span class="wordmark">Pirate Claimer</span>
     <span class="bar__state">
       <span class="dot" id="stateDot" data-state="off"></span>
-      <span id="stateLabel" class="eyebrow">Aguardando</span>
+      <span id="stateLabel" class="eyebrow">Idle</span>
     </span>
   </header>
 
@@ -20,50 +20,50 @@
   <main class="view">
     <section class="block">
       <div class="block__head">
-        <h2 class="eyebrow">Resumo da Loja</h2>
-        <button type="button" class="btn btn--mini" id="refreshBtn">Atualizar</button>
+        <h2 class="eyebrow">Shop Overview</h2>
+        <button type="button" class="btn btn--mini" id="refreshBtn">Refresh</button>
       </div>
 
       <div class="stats-grid">
         <div class="stat-box">
           <strong id="statFree">--</strong>
-          <span class="eyebrow">Grátis</span>
+          <span class="eyebrow">Free</span>
         </div>
         <div class="stat-box">
           <strong id="statClaimed">0</strong>
-          <span class="eyebrow">Resgatados</span>
+          <span class="eyebrow">Claimed</span>
         </div>
         <div class="stat-box">
           <strong id="statSkipped">0</strong>
-          <span class="eyebrow">Pulados</span>
+          <span class="eyebrow">Skipped</span>
         </div>
       </div>
 
-      <p class="status-note" id="statusMsg">Abra fortnite.com/item-shop para usar.</p>
+      <p class="status-note" id="statusMsg">Open fortnite.com/item-shop to use.</p>
     </section>
 
     <section class="block">
-      <h2 class="eyebrow">Controles e Segurança</h2>
+      <h2 class="eyebrow">Controls &amp; Safety</h2>
 
       <div class="panel">
         <label class="toggle-row">
-          <span>Modo Simulação (Dry Run)</span>
+          <span>Dry Run Mode</span>
           <input type="checkbox" id="dryRun" checked />
         </label>
         <label class="input-row">
-          <span>Requisições paralelas (1–5)</span>
+          <span>Concurrent requests (1–5)</span>
           <input type="number" id="concurrency" min="1" max="5" step="1" value="3" />
         </label>
       </div>
 
       <div class="actions">
-        <button id="startBtn" class="btn btn--lime" type="button">Simular Coleta</button>
-        <button id="stopBtn" class="btn btn--pink" type="button" disabled>Parar</button>
+        <button id="startBtn" class="btn btn--lime" type="button">Dry Run</button>
+        <button id="stopBtn" class="btn btn--pink" type="button" disabled>Stop</button>
       </div>
     </section>
 
     <section class="block">
-      <h2 class="eyebrow">Registro</h2>
+      <h2 class="eyebrow">Activity Log</h2>
       <div id="logBox" class="log-box"></div>
     </section>
   </main>

@@ -18,12 +18,12 @@
     claimed: 0,
     viaBundle: 0,
     skipped: 0,
-    statusText: 'Aguardando...',
+    statusText: 'Idle...',
     logs: []
   };
 
   function pushLog(text, kind = 'info') {
-    const time = new Date().toLocaleTimeString('pt-BR', { hour12: false });
+    const time = new Date().toLocaleTimeString('en-US', { hour12: false });
     state.logs.push({ entry: `[${time}] ${text}`, kind });
     if (state.logs.length > 40) state.logs.shift();
     syncDataset();
@@ -121,7 +121,7 @@
   async function loadShop() {
     const d = await getData('/item-shop.data?_routes=routes%2Fitem-shop._index');
     const data = d?.['routes/item-shop._index']?.data;
-    if (!data) throw new Error('Não foi possível ler os dados da Loja');
+    if (!data) throw new Error('Could not read Item Shop data');
     return {
       loggedIn: data.isLoggedIn !== false,
       offers: collectOffers(data)
@@ -131,7 +131,7 @@
   async function getCsrf() {
     const d = await getData('/item-shop/resources/csrf-token.data?_routes=routes%2Fitem-shop.resources.csrf-token');
     const t = d?.['routes/item-shop.resources.csrf-token']?.data?.csrfToken;
-    if (!t) throw new Error('Não foi possível obter o CSRF token da Epic');
+    if (!t) throw new Error('Could not get Epic CSRF token');
     return t;
   }
 
@@ -162,7 +162,7 @@
 
   async function claimOffer(offer, csrf, dryRun) {
     if (dryRun) {
-      return { result: 'claimed', why: 'simulação' };
+      return { result: 'claimed', why: 'dry-run' };
     }
     try {
       const r = await nativeFetch('/item-shop/purchase.data', {
@@ -197,12 +197,12 @@
       const targets = shop.offers.filter((o) => isFree(o) && !isOwned(o));
       state.freeCount = targets.length;
       state.statusText = !shop.loggedIn
-        ? 'Faça login na Epic para resgatar'
+        ? 'Sign in to Epic to claim items'
         : targets.length > 0
-          ? `${targets.length} itens grátis prontos`
-          : 'Nenhum item grátis pendente';
+          ? `${targets.length} free items ready`
+          : 'No unclaimed free items';
     } catch (err) {
-      state.statusText = `Erro ao ler loja: ${err.message}`;
+      state.statusText = `Shop read error: ${err.message}`;
     }
     syncDataset();
     renderHud();
@@ -222,17 +222,17 @@
     state.viaBundle = 0;
     state.skipped = 0;
     state.logs = [];
-    state.statusText = dryRun ? 'Simulando loja...' : 'Lendo loja...';
+    state.statusText = dryRun ? 'Running dry run...' : 'Reading Item Shop...';
     syncDataset();
     renderHud();
 
-    pushLog(dryRun ? 'Modo Simulação ativo (nenhum POST real).' : 'Iniciando resgate em lote!');
+    pushLog(dryRun ? 'Dry Run active (no real POST requests).' : 'Starting batch claim!');
 
     try {
       const [shop, startBal] = await Promise.all([loadShop(), getBalance()]);
       state.loggedIn = shop.loggedIn;
       if (!shop.loggedIn) {
-        state.statusText = 'Faça login na Epic antes de iniciar.';
+        state.statusText = 'Sign in to Epic before starting.';
         pushLog(state.statusText, 'warn');
         return;
       }
@@ -240,7 +240,7 @@
       const targets = shop.offers.filter((o) => isFree(o) && !isOwned(o));
       state.freeCount = targets.length;
       if (targets.length === 0) {
-        state.statusText = 'Nenhum item grátis (0 V-Bucks) encontrado.';
+        state.statusText = 'No free (0 V-Bucks) items found.';
         pushLog(state.statusText, 'warn');
         return;
       }
@@ -257,27 +257,27 @@
         const res = await claimOffer(offer, csrf, dryRun);
         if (res.result === 'claimed') {
           state.claimed++;
-          pushLog(`${dryRun ? '[SIM] ' : ''}Resgatado: ${title}`, 'ok');
+          pushLog(`${dryRun ? '[DRY] ' : ''}Claimed: ${title}`, 'ok');
         } else if (res.result === 'owned') {
           state.viaBundle++;
-          pushLog(`Já adquirido: ${title}`, 'info');
+          pushLog(`Already owned: ${title}`, 'info');
         } else {
           state.skipped++;
-          pushLog(`Pulado (${res.why}): ${title}`, 'warn');
+          pushLog(`Skipped (${res.why}): ${title}`, 'warn');
         }
       };
 
       if (bundles.length > 0) {
-        state.statusText = `Resgatando ${bundles.length} pacotões primeiro...`;
+        state.statusText = `Claiming ${bundles.length} bundles first...`;
         pushLog(state.statusText);
         await runPool(bundles, concurrency, processOne);
       }
 
       if (!state.stopped && singles.length > 0 && bundles.length > 0 && !dryRun) {
-        state.statusText = 'Verificando itens liberados pelos pacotões...';
+        state.statusText = 'Checking items unlocked by bundles...';
         const [shop2, midBal] = await Promise.all([loadShop(), getBalance()]);
         if (startBal != null && midBal != null && midBal < startBal) {
-          throw new Error(`TRAVA DE SEGURANÇA: V-Bucks caiu de ${startBal} para ${midBal}!`);
+          throw new Error(`SAFETY STOP: V-Bucks dropped from ${startBal} to ${midBal}!`);
         }
         const freshMap = new Map(shop2.offers.map((o) => [o.offerId, o]));
         const remaining = [];
@@ -295,19 +295,19 @@
       }
 
       if (!state.stopped && singles.length > 0) {
-        state.statusText = `Resgatando ${singles.length} itens avulsos...`;
+        state.statusText = `Claiming ${singles.length} individual items...`;
         pushLog(state.statusText);
         await runPool(singles, concurrency, processOne);
       }
 
       const endBal = await getBalance();
       if (startBal != null && endBal != null && endBal < startBal) {
-        throw new Error(`TRAVA DE SEGURANÇA: V-Bucks mudou (${startBal} → ${endBal})!`);
+        throw new Error(`SAFETY STOP: V-Bucks changed (${startBal} → ${endBal})!`);
       }
 
       state.statusText = state.stopped
-        ? `Parado (${state.claimed} resgatados).`
-        : `Concluído: ${state.claimed} resgatados, ${state.viaBundle} via pacotões.`;
+        ? `Stopped (${state.claimed} claimed).`
+        : `Done: ${state.claimed} claimed, ${state.viaBundle} via bundles.`;
       pushLog(state.statusText, 'ok');
     } catch (err) {
       state.statusText = err.message;
@@ -329,10 +329,10 @@
         <span class="pt-nb-wordmark">Pirate Claimer</span>
         <span class="pt-nb-pill" id="pt-nb-count">--</span>
       </div>
-      <div class="pt-nb-status" id="pt-nb-status">Carregando loja...</div>
+      <div class="pt-nb-status" id="pt-nb-status">Loading shop...</div>
       <div class="pt-nb-actions">
-        <button type="button" class="pt-nb-btn pt-nb-btn--lime" id="pt-nb-go">Resgatar</button>
-        <button type="button" class="pt-nb-btn pt-nb-btn--pink" id="pt-nb-stop" hidden>Parar</button>
+        <button type="button" class="pt-nb-btn pt-nb-btn--lime" id="pt-nb-go">Claim</button>
+        <button type="button" class="pt-nb-btn pt-nb-btn--pink" id="pt-nb-stop" hidden>Stop</button>
       </div>
     `;
     document.body.appendChild(hud);
@@ -340,7 +340,7 @@
     document.getElementById('pt-nb-go').addEventListener('click', () => startClaim());
     document.getElementById('pt-nb-stop').addEventListener('click', () => {
       state.stopped = true;
-      state.statusText = 'Interrompendo...';
+      state.statusText = 'Stopping...';
       syncDataset();
       renderHud();
     });
@@ -362,14 +362,14 @@
     const stopBtn = document.getElementById('pt-nb-stop');
 
     if (countEl) {
-      countEl.textContent = state.freeCount == null ? '?' : `${state.freeCount} grátis`;
+      countEl.textContent = state.freeCount == null ? '?' : `${state.freeCount} free`;
     }
     if (statusEl) {
       statusEl.textContent = state.statusText;
     }
     if (goBtn) {
       goBtn.hidden = state.running;
-      goBtn.textContent = root.dataset.ptDryRun === '0' ? 'Resgatar Tudo' : 'Simular Coleta';
+      goBtn.textContent = root.dataset.ptDryRun === '0' ? 'Claim All' : 'Dry Run';
     }
     if (stopBtn) {
       stopBtn.hidden = !state.running;
@@ -379,7 +379,7 @@
   document.addEventListener('pt:claim', (ev) => startClaim(ev?.detail?.dryRun));
   document.addEventListener('pt:stop', () => {
     state.stopped = true;
-    state.statusText = 'Parado pelo usuário.';
+    state.statusText = 'Stopped by user.';
     syncDataset();
     renderHud();
   });

@@ -23,7 +23,7 @@ async function getActiveTab() {
 }
 
 function updateStartLabel() {
-  startBtn.textContent = dryRunEl.checked ? 'Simular Coleta' : 'Resgatar Tudo';
+  startBtn.textContent = dryRunEl.checked ? 'Dry Run' : 'Claim All';
 }
 
 function renderStatus(data) {
@@ -38,13 +38,13 @@ function renderStatus(data) {
 
   if (data.running) {
     stateDot.dataset.state = 'running';
-    stateLabel.textContent = 'Rodando';
+    stateLabel.textContent = 'Running';
   } else if (!data.loggedIn) {
     stateDot.dataset.state = 'warn';
-    stateLabel.textContent = 'Deslogado';
+    stateLabel.textContent = 'Signed Out';
   } else {
     stateDot.dataset.state = 'ready';
-    stateLabel.textContent = 'Pronto';
+    stateLabel.textContent = 'Ready';
   }
 
   if (data.statusText) {
@@ -84,8 +84,8 @@ async function pollTab() {
   const tab = await getActiveTab();
   if (!tab || !isFortniteUrl(tab.url)) {
     stateDot.dataset.state = 'warn';
-    stateLabel.textContent = 'Fora da Loja';
-    statusMsg.textContent = 'Abra https://www.fortnite.com/item-shop para usar.';
+    stateLabel.textContent = 'Off Shop';
+    statusMsg.textContent = 'Open https://www.fortnite.com/item-shop to use.';
     startBtn.disabled = true;
     stopBtn.disabled = true;
     refreshBtn.disabled = true;
@@ -98,8 +98,8 @@ async function pollTab() {
     if (res?.ok) renderStatus(res);
   } catch {
     stateDot.dataset.state = 'warn';
-    stateLabel.textContent = 'Recarregar';
-    statusMsg.textContent = 'Recarregue a aba da Loja do Fortnite.';
+    stateLabel.textContent = 'Reload';
+    statusMsg.textContent = 'Reload the Fortnite Item Shop tab.';
   }
 }
 
