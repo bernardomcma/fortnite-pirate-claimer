@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "Pirate Token Claim All",
+  "version": "2.0.0",
+  "description": "Extensão 100% local (UI neo-brutalista) para resgatar todos os itens grátis da Loja do Fortnite com 1 clique quando o Token Pirata estiver ativo. Nunca gasta V-Bucks.",
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "32": "assets/icons/icon32.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
+  },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://www.fortnite.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Pirate Token Claim All",
+    "default_icon": {
+      "16": "assets/icons/icon16.png",
+      "32": "assets/icons/icon32.png",
+      "48": "assets/icons/icon48.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.fortnite.com/*"],
+      "css": ["overlay.css"],
+      "js": ["bridge.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.fortnite.com/*"],
+      "js": ["content.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    }
+  ]
+}
