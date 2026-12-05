@@ -156,15 +156,15 @@ function buildStandaloneHtml(items) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Pirate Vault — Claimed Items (${items.length})</title>
   <style>
-    body{margin:0;padding:24px;background:#f2ede1;color:#0a0a0a;font-family:system-ui,-apple-system,sans-serif}
-    header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding-bottom:16px;border-bottom:2px solid #0a0a0a;margin-bottom:20px}
-    .pill{background:#ccff00;border:2px solid #0a0a0a;padding:6px 12px;font-weight:700;box-shadow:3px 3px 0 #0a0a0a}
+    body{margin:0;padding:24px;background:#0d1426;color:#f4f7ff;font-family:system-ui,-apple-system,sans-serif}
+    header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding-bottom:16px;border-bottom:2px solid #00d4ff;margin-bottom:20px}
+    .pill{background:#ffe100;color:#0b1224;border:2px solid #03060d;padding:6px 12px;font-weight:700;box-shadow:3px 3px 0 #03060d}
     .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
-    .card{background:#fffdf7;border:2px solid #0a0a0a;border-radius:4px;box-shadow:4px 4px 0 #0a0a0a;overflow:hidden}
-    .card img{width:100%;height:150px;object-fit:cover;border-bottom:2px solid #0a0a0a;display:block}
+    .card{background:#16213e;border:2px solid #f4f7ff;border-radius:4px;box-shadow:4px 4px 0 #03060d;overflow:hidden}
+    .card img{width:100%;height:150px;object-fit:cover;border-bottom:2px solid #f4f7ff;display:block}
     .body{padding:12px}
     h3{margin:0 0 6px;font-size:15px}
-    .meta,.date{margin:0;font-size:12px;color:#6b665c}
+    .meta,.date{margin:0;font-size:12px;color:#8ea4d2}
   </style>
 </head>
 <body>

@@ -144,7 +144,7 @@ body {
 }
 
 .log-entry.ok {
-  color: #15803d;
+  color: #0284c7;
   font-weight: 600;
 }
 
@@ -154,18 +154,18 @@ body {
 }
 
 .log-entry.err {
-  color: #be123c;
+  color: #e11d48;
   font-weight: 700;
 }
 
 @media (prefers-color-scheme: dark) {
   .log-entry.ok {
-    color: #ccff00;
+    color: #ffe100;
   }
   .log-entry.warn {
-    color: #fbbf24;
+    color: #00d4ff;
   }
   .log-entry.err {
-    color: #ff4d8d;
+    color: #ff3b6b;
   }
 }

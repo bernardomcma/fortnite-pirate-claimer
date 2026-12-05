@@ -1,9 +1,9 @@
 /*
- * Pirate Token Claim All - Neo-brutalist design system
+ * Pirate Token Claim All - Fortnite Neo-Brutalist Design System
  * Rules:
  *   - Nothing blurs. No backdrop-filter, no soft shadows, no gradient text.
  *   - Every surface has a hard 2px border and a solid offset shadow.
- *   - Colour is flat and saturated. Depth comes from offset, not from light.
+ *   - Fortnite palette: Midnight Navy, V-Bucks Gold, Slurp Cyan, and Storm Coral.
  */
 
 @font-face {
@@ -29,18 +29,19 @@
 }
 
 :root {
-  --paper: #f2ede1;
-  --paper-raised: #fffdf7;
-  --paper-sunken: #e6e0d1;
-  --ink: #0a0a0a;
-  --ink-soft: #6b665c;
+  --paper: #eef4ff;
+  --paper-raised: #ffffff;
+  --paper-sunken: #dce7fc;
+  --ink: #0b1224;
+  --ink-soft: #4e5f86;
 
-  --lime: #ccff00;
-  --pink: #ff4d8d;
-  --sky: #7bb0ff;
+  /* Fortnite accents (kept as --lime / --pink / --sky aliases for layout parity) */
+  --lime: #ffe100; /* V-Bucks Gold */
+  --pink: #ff3b6b; /* Storm Coral */
+  --sky: #00d4ff;  /* Slurp Cyan */
 
-  --on-lime: #0a0a0a;
-  --on-pink: #0a0a0a;
+  --on-lime: #0b1224;
+  --on-pink: #ffffff;
 
   --border-w: 2px;
   --radius: 4px;
@@ -56,11 +57,12 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #14120f;
-    --paper-raised: #201d19;
-    --paper-sunken: #0c0b09;
-    --ink: #f2ede1;
-    --ink-soft: #9a9285;
+    --paper: #0d1426;
+    --paper-raised: #16213e;
+    --paper-sunken: #080d1a;
+    --ink: #f4f7ff;
+    --ink-soft: #8ea4d2;
+    --shadow-color: #03060d;
   }
 }
 
