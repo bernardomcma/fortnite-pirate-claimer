@@ -148,6 +148,27 @@
   const isFree = (o) => o.pricing?.finalPrice === 0 && o.pricing?.currencyType === 'MtxCurrency';
   const isBundle = (o) => o.assetType === 'dynamicbundle' || /bundle/i.test(o.offerMainType || '');
   const isOwned = (o) => o.ownershipStatus === 'owned';
+  const getThumb = (o) => {
+    const im = Array.isArray(o.image) ? o.image[0] : o.image;
+    return im?.sm || im?.md || im?.xs || '';
+  };
+
+  function recordClaimedOffer(offer, viaBundle = false) {
+    document.dispatchEvent(
+      new CustomEvent('pt:recorded', {
+        detail: {
+          offerId: offer.offerId,
+          title: offer.title || offer.offerId,
+          type: offer.offerMainType || offer.assetType || 'Cosmetic',
+          isBundle: isBundle(offer),
+          viaBundle,
+          basePrice: offer.pricing?.basePrice || 0,
+          image: getThumb(offer),
+          claimedAt: new Date().toISOString()
+        }
+      })
+    );
+  }
 
   async function runPool(items, concurrency, worker) {
     let idx = 0;
@@ -257,6 +278,7 @@
         const res = await claimOffer(offer, csrf, dryRun);
         if (res.result === 'claimed') {
           state.claimed++;
+          if (!dryRun) recordClaimedOffer(offer, false);
           pushLog(`${dryRun ? '[DRY] ' : ''}Claimed: ${title}`, 'ok');
         } else if (res.result === 'owned') {
           state.viaBundle++;
@@ -285,6 +307,7 @@
           const f = freshMap.get(s.offerId);
           if (f && isOwned(f)) {
             state.viaBundle++;
+            recordClaimedOffer(s, true);
           } else if (f && !isFree(f)) {
             state.skipped++;
           } else {

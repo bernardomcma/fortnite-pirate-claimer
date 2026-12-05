@@ -3,6 +3,7 @@ const concurrencyEl = document.getElementById('concurrency');
 const startBtn = document.getElementById('startBtn');
 const stopBtn = document.getElementById('stopBtn');
 const refreshBtn = document.getElementById('refreshBtn');
+const vaultBtn = document.getElementById('vaultBtn');
 const statFree = document.getElementById('statFree');
 const statClaimed = document.getElementById('statClaimed');
 const statSkipped = document.getElementById('statSkipped');
@@ -64,9 +65,11 @@ function renderStatus(data) {
 }
 
 async function loadSettings() {
-  const saved = await chrome.storage.local.get(['ptDryRun', 'ptConcurrency']);
+  const saved = await chrome.storage.local.get(['ptDryRun', 'ptConcurrency', 'ptHistory']);
   if (typeof saved.ptDryRun === 'boolean') dryRunEl.checked = saved.ptDryRun;
   if (typeof saved.ptConcurrency === 'number') concurrencyEl.value = saved.ptConcurrency;
+  const count = Array.isArray(saved.ptHistory) ? saved.ptHistory.length : 0;
+  vaultBtn.textContent = `Open Vault (${count})`;
   updateStartLabel();
 }
 
@@ -129,6 +132,10 @@ stopBtn.addEventListener('click', async () => {
   if (!tab) return;
   await chrome.tabs.sendMessage(tab.id, { type: 'pt:stop' }).catch(() => {});
   pollTab();
+});
+
+vaultBtn.addEventListener('click', () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL('index.html') });
 });
 
 loadSettings().then(() => {

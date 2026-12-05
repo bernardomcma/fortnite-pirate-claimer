@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pirate Vault — Claimed Items Archive</title>
+  <link rel="stylesheet" href="assets/theme.css" />
+  <link rel="stylesheet" href="history.css" />
+</head>
+<body>
+  <header class="vault-bar">
+    <div class="vault-bar__brand">
+      <span class="wordmark">Pirate Vault</span>
+      <span class="eyebrow">Claimed Item Shop Archive</span>
+    </div>
+    <div class="vault-bar__actions">
+      <button type="button" class="btn btn--lime" id="exportHtmlBtn">Export HTML</button>
+      <button type="button" class="btn" id="exportJsonBtn">Export JSON</button>
+      <button type="button" class="btn btn--pink" id="clearBtn">Clear</button>
+    </div>
+  </header>
+
+  <hr class="hr" />
+
+  <main class="vault-main">
+    <section class="kpi-grid">
+      <article class="kpi-card">
+        <span class="eyebrow">Total Claimed</span>
+        <strong id="kpiTotal">0</strong>
+      </article>
+      <article class="kpi-card kpi-card--lime">
+        <span class="eyebrow">V-Bucks Saved</span>
+        <strong id="kpiSaved">0</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="eyebrow">Bundles</span>
+        <strong id="kpiBundles">0</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="eyebrow">Singles</span>
+        <strong id="kpiSingles">0</strong>
+      </article>
+    </section>
+
+    <section class="toolbar">
+      <input
+        type="search"
+        id="searchInput"
+        class="search-input"
+        placeholder="Search claimed items by name or type..."
+      />
+      <div class="toolbar__right">
+        <select id="filterSelect" class="select-input" aria-label="Filter items">
+          <option value="all">All Items</option>
+          <option value="bundle">Bundles</option>
+          <option value="single">Singles</option>
+          <option value="via-bundle">Via Bundle</option>
+        </select>
+        <select id="sortSelect" class="select-input" aria-label="Sort items">
+          <option value="newest">Newest First</option>
+          <option value="value">Highest V-Bucks</option>
+          <option value="az">Name A–Z</option>
+        </select>
+      </div>
+    </section>
+
+    <section id="emptyState" class="empty-state" hidden>
+      <h2 class="empty-state__title">No claimed items recorded yet</h2>
+      <p class="empty-state__desc">
+        Run <strong>Claim All</strong> (with Dry Run disabled) on
+        <code>fortnite.com/item-shop</code> and every claimed cosmetic will appear here automatically.
+      </p>
+    </section>
+
+    <section id="itemsGrid" class="items-grid"></section>
+  </main>
+
+  <script src="history.js"></script>
+</body>
+</html>

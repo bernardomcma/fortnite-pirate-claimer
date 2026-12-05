@@ -1,10 +1,11 @@
 /**
  * Bridge script (isolated world)
- * Syncs theme/settings from chrome.storage.local and relays commands between
- * the extension popup and main-world content.js without exposing chrome.* to the page.
+ * Syncs settings from chrome.storage.local, persists claimed items to ptHistory,
+ * and relays commands between the extension popup and main-world content.js.
  */
 (() => {
   const root = document.documentElement;
+  const HISTORY_KEY = 'ptHistory';
 
   const syncSettings = async () => {
     try {
@@ -21,6 +22,37 @@
   };
 
   syncSettings();
+
+  async function saveClaimedItem(item) {
+    if (!item || !item.offerId) return;
+    try {
+      const data = await chrome.storage.local.get([HISTORY_KEY]);
+      const history = Array.isArray(data[HISTORY_KEY]) ? data[HISTORY_KEY] : [];
+      const existingIdx = history.findIndex((entry) => entry.offerId === item.offerId);
+      if (existingIdx >= 0) {
+        return;
+      }
+      history.unshift({
+        offerId: item.offerId,
+        title: item.title || item.offerId,
+        type: item.type || 'Item',
+        isBundle: Boolean(item.isBundle),
+        viaBundle: Boolean(item.viaBundle),
+        basePrice: Number(item.basePrice) || 0,
+        image: item.image || '',
+        claimedAt: item.claimedAt || new Date().toISOString()
+      });
+      await chrome.storage.local.set({ [HISTORY_KEY]: history });
+    } catch {
+      // Ignore storage write errors
+    }
+  }
+
+  document.addEventListener('pt:recorded', (ev) => {
+    if (ev?.detail) {
+      saveClaimedItem(ev.detail);
+    }
+  });
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;

@@ -45,6 +45,11 @@ body {
   box-shadow: 2px 2px 0 var(--shadow-color);
 }
 
+.btn--sky {
+  background: var(--sky);
+  color: #0a0a0a;
+}
+
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

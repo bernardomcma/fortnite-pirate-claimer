@@ -15,6 +15,7 @@ A **100% local** Chrome & Microsoft Edge extension (Manifest V3) with a **neo-br
   2. Hardcodes `expectedTotalPrice: '0'` on every purchase request.
   3. Checks your V-Bucks wallet balance (`/item-shop/resources/get-profile.data`) before, mid-run, and after claiming — aborts immediately if the balance ever drops.
 - **Dry Run Mode:** Enabled by default so you can test shop scanning and logs without sending any real `POST` requests.
+- **Pirate Vault (`index.html`):** Persistently stores every claimed item in `chrome.storage.local` with thumbnails, V-Bucks saved, search/filter/sort, and one-click export to **standalone HTML** or **JSON**.
 - **Neo-Brutalist UI:** Warm `#f2ede1` / `#14120f` palette (automatic light/dark mode), crisp `2px` borders, solid offset shadows, flat `#ccff00` / `#ff4d8d` / `#7bb0ff` accents, and local `Space Grotesk` typography.
 - **Zero Telemetry / Fully Local:** No external servers, no analytics, and no reading of `document.cookie` or `localStorage` — only uses `storage` permission and `https://www.fortnite.com/*`.
 
@@ -50,8 +51,11 @@ fortnite-pirate-claimer/
 │   ├── theme.css
 │   ├── fonts/
 │   └── icons/
-├── bridge.js       # Isolated-world bridge between popup and MAIN world
+├── bridge.js       # Isolated-world bridge & chrome.storage.local history saver
 ├── content.js      # .data reader, V-Bucks guard, claim pool & on-page HUD
+├── history.css     # Pirate Vault archive styles
+├── history.js      # Pirate Vault KPIs, filtering & HTML/JSON export
+├── index.html      # Pirate Vault (claimed items archive page)
 ├── overlay.css     # Neo-brutalist styles for the on-page HUD
 ├── popup.html      # Extension popup markup
 ├── popup.css       # Extension popup styles
