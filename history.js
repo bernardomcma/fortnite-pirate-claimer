@@ -11,6 +11,8 @@ const itemsGrid = document.getElementById('itemsGrid');
 const emptyState = document.getElementById('emptyState');
 const exportHtmlBtn = document.getElementById('exportHtmlBtn');
 const exportJsonBtn = document.getElementById('exportJsonBtn');
+const importJsonBtn = document.getElementById('importJsonBtn');
+const importFileInput = document.getElementById('importFileInput');
 const clearBtn = document.getElementById('clearBtn');
 
 let allItems = [];
@@ -202,6 +204,35 @@ exportJsonBtn.addEventListener('click', () => {
     JSON.stringify(allItems, null, 2),
     'application/json'
   );
+});
+
+importJsonBtn.addEventListener('click', () => {
+  importFileInput.click();
+});
+
+importFileInput.addEventListener('change', async (ev) => {
+  const file = ev.target.files?.[0];
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    if (!Array.isArray(parsed)) throw new Error('Invalid JSON format');
+    const data = await chrome.storage.local.get([HISTORY_KEY]);
+    const existing = Array.isArray(data[HISTORY_KEY]) ? data[HISTORY_KEY] : [];
+    const byId = new Map(existing.map((it) => [it.offerId, it]));
+    let added = 0;
+    for (const item of parsed) {
+      if (item && typeof item.offerId === 'string' && !byId.has(item.offerId)) {
+        byId.set(item.offerId, item);
+        added++;
+      }
+    }
+    await chrome.storage.local.set({ [HISTORY_KEY]: [...byId.values()] });
+    alert(`Imported ${added} new items into Pirate Vault.`);
+  } catch (err) {
+    alert(`Import failed: ${err.message}`);
+  } finally {
+    importFileInput.value = '';
+  }
 });
 
 exportHtmlBtn.addEventListener('click', () => {

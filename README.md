@@ -8,14 +8,14 @@ A **100% local** Chrome & Microsoft Edge extension (Manifest V3) with a **neo-br
 
 ## Features
 
-- **One-Click Batch Claiming:** Reads the official Item Shop data (`/item-shop.data`) and sends the same `POST /item-shop/purchase.data` request as Epic's own Confirm button.
+- **One-Click Batch Claiming:** Reads the official Item Shop data (`/item-shop.data`), auto-expands **"View All" / "Ver Tudo"** sections (such as Jam Tracks / Music), and sends the same `POST /item-shop/purchase.data` request as Epic's own Confirm button.
 - **Bundles First:** Claims bundles before individual items and refreshes the shop afterward so singles already unlocked by a bundle are skipped automatically.
 - **Triple V-Bucks Safety Guard:**
   1. Only targets offers with `pricing.finalPrice === 0` and `currencyType === 'MtxCurrency'` that are not already `owned`.
   2. Hardcodes `expectedTotalPrice: '0'` on every purchase request.
   3. Checks your V-Bucks wallet balance (`/item-shop/resources/get-profile.data`) before, mid-run, and after claiming — aborts immediately if the balance ever drops.
 - **Dry Run Mode:** Enabled by default so you can test shop scanning and logs without sending any real `POST` requests.
-- **Pirate Vault (`index.html`):** Persistently stores every claimed item in `chrome.storage.local` with thumbnails, V-Bucks saved, search/filter/sort, and one-click export to **standalone HTML** or **JSON**.
+- **Pirate Vault (`index.html`):** Persistently stores every claimed item in `chrome.storage.local` with thumbnails, V-Bucks saved, search/filter/sort, **Sync Owned** (to import already-owned shop items), **Import JSON**, and one-click export to **standalone HTML** or **JSON**.
 - **Neo-Brutalist UI:** Warm `#f2ede1` / `#14120f` palette (automatic light/dark mode), crisp `2px` borders, solid offset shadows, flat `#ccff00` / `#ff4d8d` / `#7bb0ff` accents, and local `Space Grotesk` typography.
 - **Zero Telemetry / Fully Local:** No external servers, no analytics, and no reading of `document.cookie` or `localStorage` — only uses `storage` permission and `https://www.fortnite.com/*`.
 

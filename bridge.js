@@ -106,6 +106,12 @@
       return true;
     }
 
+    if (msg?.type === 'pt:syncOwned') {
+      document.dispatchEvent(new CustomEvent('pt:syncOwned'));
+      reply({ ok: true });
+      return true;
+    }
+
     return false;
   });
 })();

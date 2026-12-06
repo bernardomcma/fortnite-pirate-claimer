@@ -3,6 +3,7 @@ const concurrencyEl = document.getElementById('concurrency');
 const startBtn = document.getElementById('startBtn');
 const stopBtn = document.getElementById('stopBtn');
 const refreshBtn = document.getElementById('refreshBtn');
+const syncOwnedBtn = document.getElementById('syncOwnedBtn');
 const vaultBtn = document.getElementById('vaultBtn');
 const statFree = document.getElementById('statFree');
 const statClaimed = document.getElementById('statClaimed');
@@ -114,6 +115,16 @@ refreshBtn.addEventListener('click', async () => {
   if (!tab) return;
   await chrome.tabs.sendMessage(tab.id, { type: 'pt:refresh' }).catch(() => {});
   setTimeout(pollTab, 400);
+});
+
+syncOwnedBtn.addEventListener('click', async () => {
+  const tab = await getActiveTab();
+  if (!tab || !isFortniteUrl(tab.url)) return;
+  await chrome.tabs.sendMessage(tab.id, { type: 'pt:syncOwned' }).catch(() => {});
+  setTimeout(() => {
+    loadSettings();
+    pollTab();
+  }, 1200);
 });
 
 startBtn.addEventListener('click', async () => {

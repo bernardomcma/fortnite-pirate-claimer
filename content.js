@@ -9,6 +9,31 @@
 
   const nativeFetch = window.fetch.bind(window);
   const root = document.documentElement;
+  const capturedOffers = new Map();
+
+  // Passively capture any .data responses (e.g., when "VER TUDO" / "VIEW ALL" loads more items)
+  window.fetch = async (...args) => {
+    const res = await nativeFetch(...args);
+    try {
+      const url = typeof args[0] === 'string' ? args[0] : args[0]?.url || '';
+      if (url.includes('.data') && res.ok) {
+        const clone = res.clone();
+        clone.text().then((txt) => {
+          try {
+            const decoded = decodeTS(txt);
+            for (const o of collectOffers(decoded)) {
+              capturedOffers.set(o.offerId, o);
+            }
+          } catch {
+            // Ignore non-TS payloads
+          }
+        }).catch(() => {});
+      }
+    } catch {
+      // Ignore observer errors
+    }
+    return res;
+  };
 
   const state = {
     running: false,
@@ -118,13 +143,58 @@
     return [...offers.values()];
   }
 
-  async function loadShop() {
+  const EXPAND_TEXT_RE = /^(ver tudo|view all|see all|show all|ver mais|show more)$/i;
+
+  async function expandViewAllSections() {
+    const controls = Array.from(document.querySelectorAll('button, a')).filter((el) => {
+      if (el.closest('#pt-nb-hud')) return false;
+      const txt = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+      return EXPAND_TEXT_RE.test(txt);
+    });
+
+    if (controls.length === 0) return 0;
+
+    let fetchedCount = 0;
+    for (const el of controls) {
+      if (el.tagName === 'A' && el.getAttribute('href')) {
+        const href = el.getAttribute('href');
+        try {
+          const dataUrl = href.includes('.data') ? href : `${href.split('?')[0]}.data`;
+          const decoded = await getData(dataUrl);
+          for (const o of collectOffers(decoded)) {
+            capturedOffers.set(o.offerId, o);
+            fetchedCount++;
+          }
+        } catch {
+          // Fallback to click if direct .data fetch fails
+          el.click();
+          fetchedCount++;
+        }
+      } else {
+        el.click();
+        fetchedCount++;
+      }
+    }
+
+    if (fetchedCount > 0) {
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    return fetchedCount;
+  }
+
+  async function loadShop(expandAll = true) {
+    if (expandAll) {
+      await expandViewAllSections();
+    }
     const d = await getData('/item-shop.data?_routes=routes%2Fitem-shop._index');
     const data = d?.['routes/item-shop._index']?.data;
     if (!data) throw new Error('Could not read Item Shop data');
+    const merged = new Map();
+    for (const o of capturedOffers.values()) merged.set(o.offerId, o);
+    for (const o of collectOffers(data)) merged.set(o.offerId, o);
     return {
       loggedIn: data.isLoggedIn !== false,
-      offers: collectOffers(data)
+      offers: [...merged.values()]
     };
   }
 
@@ -297,7 +367,7 @@
 
       if (!state.stopped && singles.length > 0 && bundles.length > 0 && !dryRun) {
         state.statusText = 'Checking items unlocked by bundles...';
-        const [shop2, midBal] = await Promise.all([loadShop(), getBalance()]);
+        const [shop2, midBal] = await Promise.all([loadShop(false), getBalance()]);
         if (startBal != null && midBal != null && midBal < startBal) {
           throw new Error(`SAFETY STOP: V-Bucks dropped from ${startBal} to ${midBal}!`);
         }
@@ -399,6 +469,35 @@
     }
   }
 
+  async function syncOwnedToVault() {
+    if (state.running) return;
+    state.statusText = 'Syncing owned shop items...';
+    syncDataset();
+    renderHud();
+    try {
+      const shop = await loadShop(true);
+      state.loggedIn = shop.loggedIn;
+      if (!shop.loggedIn) {
+        state.statusText = 'Sign in to Epic to sync owned items.';
+        pushLog(state.statusText, 'warn');
+        return;
+      }
+      const ownedItems = shop.offers.filter(
+        (o) => isOwned(o) && o.pricing?.currencyType === 'MtxCurrency'
+      );
+      for (const item of ownedItems) {
+        recordClaimedOffer(item, false);
+      }
+      state.statusText = `Synced ${ownedItems.length} owned shop items to Vault.`;
+      pushLog(state.statusText, 'ok');
+    } catch (err) {
+      state.statusText = `Sync error: ${err.message}`;
+      pushLog(state.statusText, 'err');
+    }
+    syncDataset();
+    renderHud();
+  }
+
   document.addEventListener('pt:claim', (ev) => startClaim(ev?.detail?.dryRun));
   document.addEventListener('pt:stop', () => {
     state.stopped = true;
@@ -407,6 +506,7 @@
     renderHud();
   });
   document.addEventListener('pt:refresh', () => refreshShopSummary());
+  document.addEventListener('pt:syncOwned', () => syncOwnedToVault());
 
   // Initial load + watch SPA route changes
   let lastPath = location.pathname;
