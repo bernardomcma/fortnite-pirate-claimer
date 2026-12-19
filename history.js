@@ -1,6 +1,7 @@
 const HISTORY_KEY = 'ptHistory';
 const SNAPSHOT_KEY = 'ptShopSnapshot';
 const SEEN_KEY = 'ptPriceSeen'; // highest price each offer has ever shown in the shop
+const IMAGE_CACHE_KEY = 'ptImageCache'; // offline WebP Data URLs keyed by offerId
 const SHOP_URL = 'https://www.fortnite.com/item-shop';
 
 const $ = (id) => document.getElementById(id);
@@ -15,6 +16,7 @@ const sortSelect = $('sortSelect');
 const itemsGrid = $('itemsGrid');
 const emptyState = $('emptyState');
 const exportHtmlBtn = $('exportHtmlBtn');
+const cacheImagesBtn = $('cacheImagesBtn');
 const exportJsonBtn = $('exportJsonBtn');
 const importJsonBtn = $('importJsonBtn');
 const importFileInput = $('importFileInput');
@@ -43,8 +45,10 @@ const undoBtn = $('undoBtn');
 let allItems = [];
 let snapshot = null; // { at, offers: [...] } from the last shop read
 let priceSeen = {}; // offerId -> highest V-Bucks price seen
+let imageCache = {}; // offerId -> offline WebP data URL
 const selected = new Set(); // offerIds picked in the "Not in Vault" panel
 let undoState = null; // { restore: [...items], removeIds: [...ids], timer }
+const apiAttempted = new Set(); // offerIds already checked against fortnite-api.com this session
 
 const SOURCE_LABEL = { manual: 'Manual', sync: 'Synced' };
 
@@ -145,6 +149,9 @@ function getFilteredItems() {
   return filtered;
 }
 
+const getCardImg = (it) => imageCache[it.offerId] || it.image || '';
+const getViewerImg = (it) => it.imageFull || it.image || imageCache[it.offerId] || '';
+
 function renderGrid() {
   const items = getFilteredItems();
   itemsGrid.innerHTML = '';
@@ -161,8 +168,9 @@ function renderGrid() {
     const card = document.createElement('article');
     card.className = 'item-card';
 
-    const media = it.image
-      ? `<img src="${esc(it.image)}" alt="${esc(it.title)}" loading="lazy" />`
+    const imgSrc = getCardImg(it);
+    const media = imgSrc
+      ? `<img src="${esc(imgSrc)}" alt="${esc(it.title)}" loading="lazy" />`
       : `<span class="item-card__placeholder">${esc(prettyType(it.type))}</span>`;
 
     const savedTag = it.viaBundle
@@ -198,6 +206,10 @@ function renderGrid() {
     const mediaEl = card.querySelector('.item-card__media');
     mediaEl.title = 'Click to view fullscreen';
     mediaEl.addEventListener('click', () => openViewer(it.offerId));
+    const imgEl = mediaEl.querySelector('img');
+    if (imgEl) {
+      imgEl.addEventListener('error', () => handleBrokenImage(it, imgEl, mediaEl), { once: true });
+    }
     frag.appendChild(card);
   }
 
@@ -218,23 +230,24 @@ function buildStandaloneHtml(items) {
   const totalSaved = items.reduce((acc, it) => acc + savedValue(it), 0);
   const data = items.map((it) => ({
     title: it.title,
-    img: it.imageFull || it.image || '',
+    img: imageCache[it.offerId] || it.imageFull || it.image || '',
     type: it.isBundle ? 'Bundle' : prettyType(it.type),
     saved: it.viaBundle ? 'Included in a bundle' : `Saved ${savedValue(it).toLocaleString('en-US')} V-Bucks`,
     date: formatDate(it.claimedAt)
   }));
   const cardsHtml = items
-    .map(
-      (it, i) => `
+    .map((it, i) => {
+      const cardSrc = getCardImg(it);
+      return `
       <article class="card" data-i="${i}" tabindex="0">
-        <div class="media">${it.image ? `<img src="${esc(it.image)}" alt="${esc(it.title)}" loading="lazy" />` : ''}</div>
+        <div class="media">${cardSrc ? `<img src="${esc(cardSrc)}" alt="${esc(it.title)}" loading="lazy" />` : ''}</div>
         <div class="body">
           <h3>${esc(it.title)}</h3>
           <p class="meta">${esc(data[i].type)} &bull; ${esc(data[i].saved)}</p>
           <p class="date">${esc(data[i].date)}</p>
         </div>
-      </article>`
-    )
+      </article>`;
+    })
     .join('\n');
   // JSON inside <script>: escape "<" so a title can never close the tag
   const json = JSON.stringify(data).replace(/</g, '\\u003c');
@@ -324,10 +337,11 @@ async function readHistory() {
 }
 
 async function loadHistory() {
-  const data = await chrome.storage.local.get([HISTORY_KEY, SNAPSHOT_KEY, SEEN_KEY]);
+  const data = await chrome.storage.local.get([HISTORY_KEY, SNAPSHOT_KEY, SEEN_KEY, IMAGE_CACHE_KEY]);
   allItems = Array.isArray(data[HISTORY_KEY]) ? data[HISTORY_KEY] : [];
   snapshot = data[SNAPSHOT_KEY] || null;
   priceSeen = data[SEEN_KEY] || {};
+  imageCache = data[IMAGE_CACHE_KEY] && typeof data[IMAGE_CACHE_KEY] === 'object' ? data[IMAGE_CACHE_KEY] : {};
   updateKpis(allItems);
   renderGrid();
   repairFromShop();
@@ -345,8 +359,16 @@ let viewerIndex = 0;
 function showViewerItem() {
   const it = viewerList[viewerIndex];
   if (!it) return closeViewer();
-  const src = it.imageFull || it.image;
+  const src = getViewerImg(it);
   viewerImg.hidden = !src;
+  viewerImg.onerror = () => {
+    const fallback = imageCache[it.offerId];
+    if (fallback && viewerImg.src !== fallback) {
+      viewerImg.src = fallback;
+    } else {
+      viewerImg.hidden = true;
+    }
+  };
   viewerImg.src = src || '';
   viewerImg.alt = it.title;
   viewerTitle.textContent = it.title;
@@ -697,6 +719,172 @@ searchInput.addEventListener('input', renderGrid);
 filterSelect.addEventListener('change', renderGrid);
 sortSelect.addEventListener('change', renderGrid);
 
+// ===== Image repair (fortnite-api.com) + offline WebP cache =====
+async function lookupFortniteApiImage(title) {
+  const raw = String(title || '').trim();
+  if (!raw || raw.startsWith('v2:/')) return null;
+  const cleanName = raw.includes(' - ') ? raw.split(' - ')[0].trim() : raw;
+  const queries = [
+    `https://fortnite-api.com/v2/cosmetics/br/search?name=${encodeURIComponent(cleanName)}&matchMethod=full`,
+    `https://fortnite-api.com/v2/cosmetics/br/search?name=${encodeURIComponent(cleanName)}&matchMethod=contains`
+  ];
+  for (const url of queries) {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(6000) });
+      if (!r.ok) continue;
+      const json = await r.json();
+      const imgs = json?.data?.images;
+      if (!imgs) continue;
+      const image = imgs.smallIcon || imgs.icon || imgs.featured || '';
+      const imageFull = imgs.featured || imgs.icon || imgs.smallIcon || '';
+      if (image) return { image, imageFull };
+    } catch {
+      // Ignore network/timeout errors
+    }
+  }
+  return null;
+}
+
+async function urlToWebpDataUrl(url, maxSize = 180, quality = 0.78) {
+  if (!url) return '';
+  if (url.startsWith('data:image/')) return url;
+  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const blob = await res.blob();
+  const bmp = await createImageBitmap(blob);
+  try {
+    const scale = Math.min(1, maxSize / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * scale));
+    const h = Math.max(1, Math.round(bmp.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(bmp, 0, 0, w, h);
+    return canvas.toDataURL('image/webp', quality);
+  } finally {
+    bmp.close();
+  }
+}
+
+async function handleBrokenImage(item, imgEl, mediaEl) {
+  if (apiAttempted.has(item.offerId)) {
+    mediaEl.innerHTML = `<span class="item-card__placeholder">${esc(prettyType(item.type))}</span>`;
+    return;
+  }
+  apiAttempted.add(item.offerId);
+  const found = await lookupFortniteApiImage(item.title);
+  if (!found) {
+    mediaEl.innerHTML = `<span class="item-card__placeholder">${esc(prettyType(item.type))}</span>`;
+    return;
+  }
+  imgEl.src = found.image;
+  const history = await readHistory();
+  const target = history.find((x) => x.offerId === item.offerId);
+  if (target) {
+    target.image = found.image;
+    if (found.imageFull) target.imageFull = found.imageFull;
+    await chrome.storage.local.set({ [HISTORY_KEY]: history });
+  }
+}
+
+let cachingImages = false;
+cacheImagesBtn?.addEventListener('click', async () => {
+  if (cachingImages || !allItems.length) return;
+  cachingImages = true;
+  const origLabel = cacheImagesBtn.textContent;
+  cacheImagesBtn.disabled = true;
+
+  let cachedCount = 0;
+  let repairedCount = 0;
+  let failedCount = 0;
+  let quotaHit = false;
+
+  try {
+    const history = await readHistory();
+    const nextCache = { ...imageCache };
+    let historyChanged = false;
+    let idx = 0;
+
+    const worker = async () => {
+      while (idx < history.length && !quotaHit) {
+        const it = history[idx++];
+        const done = idx;
+        if (done % 5 === 0 || done === history.length) {
+          cacheImagesBtn.textContent = `Caching ${done}/${history.length}...`;
+        }
+
+        if (!it.image) {
+          const found = await lookupFortniteApiImage(it.title);
+          if (found) {
+            it.image = found.image;
+            if (found.imageFull) it.imageFull = found.imageFull;
+            historyChanged = true;
+            repairedCount++;
+          }
+        }
+
+        if (nextCache[it.offerId]) continue;
+
+        let dataUrl = '';
+        if (it.image) {
+          try {
+            dataUrl = await urlToWebpDataUrl(it.image);
+          } catch {
+            // Epic CDN may block CORS fetch; fall back to fortnite-api.com (CORS *)
+          }
+        }
+        if (!dataUrl) {
+          const found = await lookupFortniteApiImage(it.title);
+          if (found) {
+            if (!it.image) {
+              it.image = found.image;
+              if (found.imageFull) it.imageFull = found.imageFull;
+              historyChanged = true;
+              repairedCount++;
+            }
+            try {
+              dataUrl = await urlToWebpDataUrl(found.image);
+            } catch {
+              // Ignore conversion failure
+            }
+          }
+        }
+
+        if (dataUrl) {
+          nextCache[it.offerId] = dataUrl;
+          cachedCount++;
+        } else {
+          failedCount++;
+        }
+      }
+    };
+
+    await Promise.all(Array.from({ length: 4 }, worker));
+
+    if (historyChanged) {
+      await chrome.storage.local.set({ [HISTORY_KEY]: history });
+    }
+    try {
+      await chrome.storage.local.set({ [IMAGE_CACHE_KEY]: nextCache });
+      imageCache = nextCache;
+    } catch {
+      quotaHit = true;
+    }
+
+    renderGrid();
+    alert(
+      quotaHit
+        ? `Storage quota reached while caching images. ${repairedCount} missing URLs repaired.`
+        : `Offline image cache complete:\n• ${cachedCount} new thumbnails cached offline\n• ${repairedCount} missing URLs filled via fortnite-api.com\n• ${failedCount} unavailable (e.g., store-only bundles)`
+    );
+  } finally {
+    cacheImagesBtn.textContent = origLabel;
+    cacheImagesBtn.disabled = false;
+    cachingImages = false;
+  }
+});
+
 // ===== Export / import =====
 exportJsonBtn.addEventListener('click', () => {
   downloadFile(
@@ -771,7 +959,8 @@ exportHtmlBtn.addEventListener('click', () => {
 clearBtn.addEventListener('click', async () => {
   if (!allItems.length) return;
   if (!confirm(`Clear all ${allItems.length} saved items from Pirate Vault?`)) return;
-  await chrome.storage.local.set({ [HISTORY_KEY]: [] });
+  await chrome.storage.local.set({ [HISTORY_KEY]: [], [IMAGE_CACHE_KEY]: {} });
+  imageCache = {};
 });
 
 loadHistory();
