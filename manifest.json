@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Pirate Token Claim All",
-  "version": "2.5.1",
+  "version": "2.5.2",
   "description": "100% local neo-brutalist Chrome/Edge extension to claim all free Fortnite Item Shop items in one click while the Pirate Token is active. Never spends V-Bucks.",
   "icons": {
     "16": "assets/icons/icon16.png",
@@ -13,7 +13,9 @@
     "storage"
   ],
   "host_permissions": [
-    "https://www.fortnite.com/*"
+    "https://www.fortnite.com/*",
+    "https://ucs-images.fortnite.com/*",
+    "https://*.unrealengine.com/*"
   ],
   "action": {
     "default_popup": "popup.html",

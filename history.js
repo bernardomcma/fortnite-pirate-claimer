@@ -149,8 +149,32 @@ function getFilteredItems() {
   return filtered;
 }
 
-const getCardImg = (it) => imageCache[it.offerId] || it.image || '';
-const getViewerImg = (it) => it.imageFull || it.image || imageCache[it.offerId] || '';
+function isExpiredSignedUrl(url) {
+  if (!url || !url.includes('X-Amz-Date=')) return false;
+  try {
+    const u = new URL(url);
+    const amzDate = u.searchParams.get('X-Amz-Date'); // YYYYMMDDTHHMMSSZ
+    const expires = Number(u.searchParams.get('X-Amz-Expires')) || 0;
+    if (!amzDate || !expires) return false;
+    const m = amzDate.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/);
+    if (!m) return false;
+    const issuedMs = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+    return Date.now() > issuedMs + expires * 1000;
+  } catch {
+    return false;
+  }
+}
+
+const getCardImg = (it) => {
+  if (imageCache[it.offerId]) return imageCache[it.offerId];
+  if (it.image && !isExpiredSignedUrl(it.image)) return it.image;
+  return '';
+};
+const getViewerImg = (it) => {
+  if (it.imageFull && !isExpiredSignedUrl(it.imageFull)) return it.imageFull;
+  if (it.image && !isExpiredSignedUrl(it.image)) return it.image;
+  return imageCache[it.offerId] || '';
+};
 
 function renderGrid() {
   const items = getFilteredItems();
@@ -344,7 +368,8 @@ async function loadHistory() {
   imageCache = data[IMAGE_CACHE_KEY] && typeof data[IMAGE_CACHE_KEY] === 'object' ? data[IMAGE_CACHE_KEY] : {};
   updateKpis(allItems);
   renderGrid();
-  repairFromShop();
+  await repairFromShop();
+  autoCacheFreshImages();
 }
 
 // ===== Fullscreen viewer =====
@@ -789,6 +814,43 @@ async function handleBrokenImage(item, imgEl, mediaEl) {
 }
 
 let cachingImages = false;
+async function autoCacheFreshImages() {
+  if (cachingImages) return;
+  const pending = allItems.filter(
+    (it) => !imageCache[it.offerId] && it.image && !isExpiredSignedUrl(it.image)
+  );
+  if (!pending.length) return;
+  cachingImages = true;
+  try {
+    const nextCache = { ...imageCache };
+    let added = 0;
+    let idx = 0;
+    const worker = async () => {
+      while (idx < pending.length) {
+        const it = pending[idx++];
+        try {
+          const dataUrl = await urlToWebpDataUrl(it.image);
+          if (dataUrl) {
+            nextCache[it.offerId] = dataUrl;
+            added++;
+          }
+        } catch {
+          // Ignore individual fetch/decode failures
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: 3 }, worker));
+    if (added > 0) {
+      await chrome.storage.local.set({ [IMAGE_CACHE_KEY]: nextCache });
+      imageCache = nextCache;
+    }
+  } catch {
+    // Ignore storage quota errors during background caching
+  } finally {
+    cachingImages = false;
+  }
+}
+
 cacheImagesBtn?.addEventListener('click', async () => {
   if (cachingImages || !allItems.length) return;
   cachingImages = true;
@@ -814,35 +876,24 @@ cacheImagesBtn?.addEventListener('click', async () => {
           cacheImagesBtn.textContent = `Caching ${done}/${history.length}...`;
         }
 
-        if (!it.image) {
+        if (nextCache[it.offerId]) continue;
+
+        let dataUrl = '';
+        if (it.image && !isExpiredSignedUrl(it.image)) {
+          try {
+            dataUrl = await urlToWebpDataUrl(it.image);
+          } catch {
+            // Fall back to fortnite-api.com below
+          }
+        }
+
+        if (!dataUrl) {
           const found = await lookupFortniteApiImage(it.title);
           if (found) {
             it.image = found.image;
             if (found.imageFull) it.imageFull = found.imageFull;
             historyChanged = true;
             repairedCount++;
-          }
-        }
-
-        if (nextCache[it.offerId]) continue;
-
-        let dataUrl = '';
-        if (it.image) {
-          try {
-            dataUrl = await urlToWebpDataUrl(it.image);
-          } catch {
-            // Epic CDN may block CORS fetch; fall back to fortnite-api.com (CORS *)
-          }
-        }
-        if (!dataUrl) {
-          const found = await lookupFortniteApiImage(it.title);
-          if (found) {
-            if (!it.image) {
-              it.image = found.image;
-              if (found.imageFull) it.imageFull = found.imageFull;
-              historyChanged = true;
-              repairedCount++;
-            }
             try {
               dataUrl = await urlToWebpDataUrl(found.image);
             } catch {
