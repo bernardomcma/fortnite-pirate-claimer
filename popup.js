@@ -75,7 +75,7 @@ async function loadSettings() {
 }
 
 async function saveSettings() {
-  const concurrency = Math.min(5, Math.max(1, Number(concurrencyEl.value) || 3));
+  const concurrency = Math.min(5, Math.max(1, Number(concurrencyEl.value) || 1));
   concurrencyEl.value = concurrency;
   await chrome.storage.local.set({
     ptDryRun: dryRunEl.checked,

@@ -14,6 +14,7 @@
       <span class="eyebrow">Claimed Item Shop Archive</span>
     </div>
     <div class="vault-bar__actions">
+      <button type="button" class="btn btn--sky" id="missingBtn" title="Shop items that aren't in the Vault yet">Not in Vault</button>
       <button type="button" class="btn btn--lime" id="exportHtmlBtn">Export HTML</button>
       <button type="button" class="btn" id="exportJsonBtn">Export JSON</button>
       <button type="button" class="btn" id="importJsonBtn">Import JSON</button>
@@ -57,6 +58,10 @@
           <option value="bundle">Bundles</option>
           <option value="single">Singles</option>
           <option value="via-bundle">Via Bundle</option>
+          <option value="src-claimed">Claimed by tool</option>
+          <option value="src-manual">Added manually</option>
+          <option value="src-sync">Sync Owned</option>
+          <option value="price-unknown">Price unknown</option>
         </select>
         <select id="sortSelect" class="select-input" aria-label="Sort items">
           <option value="newest">Newest First</option>
@@ -76,6 +81,65 @@
 
     <section id="itemsGrid" class="items-grid"></section>
   </main>
+
+  <!-- "Not in Vault": current shop items that aren't recorded yet -->
+  <div id="missingOverlay" class="overlay" hidden>
+    <section class="panel" role="dialog" aria-modal="true" aria-labelledby="missingTitle">
+      <header class="panel__head">
+        <div>
+          <h2 id="missingTitle" class="panel__title">Not in Vault</h2>
+          <p id="snapshotInfo" class="panel__sub"></p>
+        </div>
+        <div class="panel__head-actions">
+          <button type="button" class="btn btn--mini" id="rescanBtn" title="Re-read the shop from your fortnite.com tab">Rescan shop</button>
+          <button type="button" class="btn btn--mini btn--pink" id="missingCloseBtn">Close</button>
+        </div>
+      </header>
+
+      <div class="panel__controls">
+        <input type="search" id="missingSearch" class="search-input" placeholder="Search shop items..." />
+        <select id="missingOwned" class="select-input" aria-label="Ownership">
+          <option value="owned">Owned on Epic</option>
+          <option value="unowned">Not owned</option>
+          <option value="all">All shop items</option>
+        </select>
+      </div>
+
+      <div id="missingEmpty" class="panel__empty" hidden></div>
+      <ul id="missingList" class="missing-list"></ul>
+
+      <footer class="panel__foot">
+        <div class="panel__foot-left">
+          <button type="button" class="btn btn--mini" id="selectShownBtn">Select all shown</button>
+          <button type="button" class="btn btn--mini" id="selectNoneBtn">Clear</button>
+        </div>
+        <div class="panel__foot-right">
+          <label class="date-label">Claimed on <input type="date" id="manualDate" class="select-input" /></label>
+          <button type="button" class="btn btn--lime" id="addSelectedBtn" disabled>Add 0 to Vault</button>
+        </div>
+      </footer>
+    </section>
+  </div>
+
+  <!-- Fullscreen item viewer -->
+  <div id="viewer" class="viewer" hidden role="dialog" aria-modal="true" aria-label="Item viewer">
+    <button type="button" class="viewer__nav viewer__nav--prev" id="viewerPrev" aria-label="Previous item">&larr;</button>
+    <figure class="viewer__figure">
+      <img id="viewerImg" class="viewer__img" alt="" />
+      <figcaption class="viewer__caption">
+        <h2 id="viewerTitle" class="viewer__title"></h2>
+        <div id="viewerMeta" class="viewer__meta"></div>
+        <div id="viewerCount" class="viewer__count"></div>
+      </figcaption>
+    </figure>
+    <button type="button" class="viewer__nav viewer__nav--next" id="viewerNext" aria-label="Next item">&rarr;</button>
+    <button type="button" class="btn btn--mini btn--pink viewer__close" id="viewerClose">Close (Esc)</button>
+  </div>
+
+  <div id="snackbar" class="snackbar" hidden>
+    <span id="snackbarText"></span>
+    <button type="button" class="btn btn--mini" id="undoBtn">Undo</button>
+  </div>
 
   <script src="history.js"></script>
 </body>

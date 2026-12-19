@@ -9,15 +9,15 @@
 
   const syncSettings = async () => {
     try {
-      const { ptDryRun = true, ptConcurrency = 3 } = await chrome.storage.local.get([
+      const { ptDryRun = true, ptConcurrency = 1 } = await chrome.storage.local.get([
         'ptDryRun',
         'ptConcurrency'
       ]);
       root.dataset.ptDryRun = ptDryRun ? '1' : '0';
-      root.dataset.ptConcurrency = String(Math.min(5, Math.max(1, Number(ptConcurrency) || 3)));
+      root.dataset.ptConcurrency = String(Math.min(5, Math.max(1, Number(ptConcurrency) || 1)));
     } catch {
       root.dataset.ptDryRun = '1';
-      root.dataset.ptConcurrency = '3';
+      root.dataset.ptConcurrency = '1';
     }
   };
 
@@ -40,13 +40,34 @@
         viaBundle: Boolean(item.viaBundle),
         basePrice: Number(item.basePrice) || 0,
         image: item.image || '',
-        claimedAt: item.claimedAt || new Date().toISOString()
+        imageFull: item.imageFull || '',
+        claimedAt: item.claimedAt || new Date().toISOString(),
+        source: item.source || 'claimed'
       });
       await chrome.storage.local.set({ [HISTORY_KEY]: history });
     } catch {
       // Ignore storage write errors
     }
   }
+
+  // Latest shop contents, used by the Vault's "Not in Vault" list
+  document.addEventListener('pt:snapshot', (ev) => {
+    try {
+      const snap = JSON.parse(ev.detail);
+      if (!snap || !Array.isArray(snap.offers)) return;
+      // Prices drop to 0 once you own a dynamic bundle, so keep the highest
+      // price each offer has ever shown (lets the Vault price manual entries).
+      chrome.storage.local.get('ptPriceSeen').then(({ ptPriceSeen = {} }) => {
+        for (const o of snap.offers) {
+          const p = Number(o.basePrice) || 0;
+          if (p > (ptPriceSeen[o.offerId] || 0)) ptPriceSeen[o.offerId] = p;
+        }
+        chrome.storage.local.set({ ptShopSnapshot: snap, ptPriceSeen });
+      }).catch(() => chrome.storage.local.set({ ptShopSnapshot: snap }));
+    } catch {
+      // Ignore malformed snapshots
+    }
+  });
 
   document.addEventListener('pt:recorded', (ev) => {
     if (ev?.detail) {
@@ -59,7 +80,7 @@
     if (changes.ptDryRun) root.dataset.ptDryRun = changes.ptDryRun.newValue ? '1' : '0';
     if (changes.ptConcurrency) {
       root.dataset.ptConcurrency = String(
-        Math.min(5, Math.max(1, Number(changes.ptConcurrency.newValue) || 3))
+        Math.min(5, Math.max(1, Number(changes.ptConcurrency.newValue) || 1))
       );
     }
   });
